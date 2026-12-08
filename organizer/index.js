@@ -170,7 +170,25 @@ async function getAllPageBlocks(pageId) {
 	return allBlocks
 }
 
-export function sanitizeBlocks(blocks) {
+function resolveHttpUrl(rawUrl, baseUrl) {
+	if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+	let parsed
+	try {
+		parsed = new URL(rawUrl)
+	} catch {
+		if (!baseUrl) return null
+		try {
+			parsed = new URL(rawUrl, baseUrl)
+		} catch {
+			return null
+		}
+	}
+	if (!['http:', 'https:'].includes(parsed.protocol)) return null
+	const href = parsed.toString()
+	return href.length <= 2000 ? href : null
+}
+
+export function sanitizeBlocks(blocks, baseUrl) {
 	return blocks.flatMap(block => {
 		// We only copy supported block types and strip metadata
 		if (!block[block.type]) return []
@@ -178,16 +196,15 @@ export function sanitizeBlocks(blocks) {
 		// Skip unsupported types for creation via API if necessary
 		if (['child_page', 'child_database', 'unsupported'].includes(block.type)) return []
 
-		// Fix for image blocks: ensure they have a valid object
+		// Fix for image blocks: ensure they have a valid external http(s) URL
 		if (block.type === 'image') {
 			if (block.image.type === 'external') {
-				return [sanitizeNotionValue({ type: 'image', image: { external: { url: block.image.external.url } } })]
+				const resolvedUrl = resolveHttpUrl(block.image.external?.url, baseUrl)
+				if (!resolvedUrl) return []
+				return [sanitizeNotionValue({ type: 'image', image: { external: { url: resolvedUrl } } })]
 			}
-			if (block.image.type === 'file') {
-				// Files hosted by Notion expire, so we might lose them if we don't re-upload
-				// For now, we skip internal files to avoid errors
-				return []
-			}
+			// Files hosted by Notion expire (and other subtypes can't be copied directly); skip them
+			return []
 		}
 
 		const blockContent = { ...block[block.type] }
@@ -232,7 +249,7 @@ export function sanitizeBlocks(blocks) {
 
 		// Recursively sanitize children (e.g. for tables)
 		if (blockContent.children) {
-			blockContent.children = sanitizeBlocks(blockContent.children)
+			blockContent.children = sanitizeBlocks(blockContent.children, baseUrl)
 		}
 
 		const sanitized = sanitizeNotionValue({
@@ -378,7 +395,7 @@ async function copyAndDeletePage(originalPage, url, classification, blocks) {
 	}
 
 	// Sanitize blocks for creation
-	const children = sanitizeBlocks(blocks)
+	const children = sanitizeBlocks(blocks, url)
 
 	const pageParams = {
 		parent: { data_source_id: KNOWLEDGE_BASE_DATASOURCE_ID },
@@ -391,7 +408,7 @@ async function copyAndDeletePage(originalPage, url, classification, blocks) {
 	}
 
 	if (classification.CoverKeyword) {
-		pageParams.cover = { type: "external", external: { url: `https://loremflickr.com/1200/600/${classification.CoverKeyword}` } }
+		pageParams.cover = { type: "external", external: { url: `https://loremflickr.com/1200/600/${encodeURIComponent(classification.CoverKeyword)}` } }
 	}
 
 	const newPage = await notion.pages.create(pageParams)

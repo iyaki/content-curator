@@ -30,6 +30,41 @@ test('keeps external image url', () => {
 	assert.deepEqual(out, [{ type: 'image', image: { external: { url: 'https://img.example/x.png' } } }])
 })
 
+test('resolves relative and protocol-relative external image urls against baseUrl', () => {
+	const base = 'https://www.thoughtworks.com/en-us/insights/blog/post'
+	const out = sanitizeBlocks([
+		{ type: 'image', image: { type: 'external', external: { url: '/content/dam/a.png' } } },
+		{ type: 'image', image: { type: 'external', external: { url: 'img/b.png' } } },
+		{ type: 'image', image: { type: 'external', external: { url: '//cdn.example.com/c.png' } } },
+	], base)
+	assert.deepEqual(out, [
+		{ type: 'image', image: { external: { url: 'https://www.thoughtworks.com/content/dam/a.png' } } },
+		{ type: 'image', image: { external: { url: 'https://www.thoughtworks.com/en-us/insights/blog/img/b.png' } } },
+		{ type: 'image', image: { external: { url: 'https://cdn.example.com/c.png' } } },
+	])
+})
+
+test('drops unresolvable, non-http(s), overlong, and non-external image blocks', () => {
+	const out = sanitizeBlocks([
+		{ type: 'image', image: { type: 'external', external: { url: '/relative-without-base.png' } } },
+		{ type: 'image', image: { type: 'external', external: { url: 'data:image/png;base64,abc' } } },
+		{ type: 'image', image: { type: 'external', external: { url: 'javascript:alert(1)' } } },
+		{ type: 'image', image: { type: 'external', external: { url: '' } } },
+		{ type: 'image', image: { type: 'external', external: { url: `https://img.example/${'a'.repeat(2000)}.png` } } },
+		{ type: 'image', image: { type: 'file', file: { url: 'https://s3.example/expiring.png' } } },
+		{ type: 'image', image: { type: 'file_upload', file_upload: { id: 'abc' } } },
+	])
+	assert.deepEqual(out, [])
+})
+
+test('keeps absolute external image url even if baseUrl is invalid', () => {
+	const out = sanitizeBlocks([
+		{ type: 'image', image: { type: 'external', external: { url: 'https://img.example/x.png' } } },
+		{ type: 'image', image: { type: 'external', external: { url: '/rel.png' } } },
+	], 'not a url')
+	assert.deepEqual(out, [{ type: 'image', image: { external: { url: 'https://img.example/x.png' } } }])
+})
+
 test('drops child_page and unsupported blocks', () => {
 	const out = sanitizeBlocks([
 		{ type: 'child_page', child_page: { title: 'x' } },
