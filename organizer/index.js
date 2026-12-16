@@ -209,6 +209,9 @@ export function sanitizeBlocks(blocks, baseUrl) {
 
 		const blockContent = { ...block[block.type] }
 
+		// Notion returns `merged_cells: []` on tables but rejects it on create
+		if (blockContent.merged_cells?.length === 0) delete blockContent.merged_cells
+
 		// Sanitize rich_text links
 		if (blockContent.rich_text) {
 			blockContent.rich_text = blockContent.rich_text.map(textItem => {
