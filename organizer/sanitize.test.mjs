@@ -80,6 +80,14 @@ test('chunks long paragraphs at 2000 chars', () => {
 	assert.equal(out[1].paragraph.rich_text[0].text.content.length, 500)
 })
 
+test('drops empty table merged_cells but keeps rows and empty cells', () => {
+	const rows = [
+		{ type: 'table_row', table_row: { cells: [[], [{ type: 'text', text: { content: 'a' } }]] } },
+	]
+	const out = sanitizeBlocks([{ type: 'table', table: { table_width: 2, has_column_header: false, has_row_header: false, merged_cells: [], children: rows } }])
+	assert.deepEqual(out, [{ type: 'table', table: { table_width: 2, has_column_header: false, has_row_header: false, children: rows } }])
+})
+
 test('toOptionNames coerces and filters LLM output', () => {
 	assert.deepEqual(toOptionNames('DevOps'), ['DevOps'])
 	assert.deepEqual(toOptionNames(['A', 'B']), ['A', 'B'])
