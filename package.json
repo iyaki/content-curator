@@ -13,7 +13,7 @@
     "@11ty/eleventy": "^3.2.0",
     "@divriots/jampack": "^0.35.0",
     "cssnano": "^9.9.0",
-    "html-minifier-terser": "^7.2.0",
+    "html-minifier-terser": "^8.0.0",
     "minify-xml": "^4.5.2",
     "postcss": "^8.5.35",
     "postcss-html": "^2.0.1",
